@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN_PRESETS, calculateHeadroom, clampValue } from "./presets";
+import {
+  BUILT_IN_PRESETS,
+  calculateHeadroom,
+  clampValue,
+  createAudioSettings,
+} from "./presets";
 
 describe("audio profiles", () => {
   it("includes a natural default and profiles with protected headroom", () => {
@@ -42,5 +47,19 @@ describe("audio profiles", () => {
     expect(clampValue(20, -12, 12)).toBe(12);
     expect(clampValue(-20, -12, 12)).toBe(-12);
     expect(clampValue(Number.NaN, -12, 12)).toBe(0);
+  });
+
+  it("keeps effect modules in profiles and includes their gain in headroom", () => {
+    const vocalPreset = BUILT_IN_PRESETS.find(
+      (preset) => preset.id === "vocal-clarity",
+    );
+    if (!vocalPreset) {
+      throw new Error("Vocal Clarity built-in preset is missing.");
+    }
+    const settings = createAudioSettings(vocalPreset, false);
+    expect(settings.dspStudio).toBe(true);
+    expect(settings.vocalClarityEnabled).toBe(true);
+    expect(settings.vocalClarityAmount).toBe(3);
+    expect(calculateHeadroom(settings)).toBe(-8);
   });
 });

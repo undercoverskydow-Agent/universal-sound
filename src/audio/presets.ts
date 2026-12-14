@@ -8,11 +8,21 @@ export interface AudioProfile {
   preamp: number;
   compressor: boolean;
   autoHeadroom: boolean;
+  dspStudio?: boolean;
+  bassBoostEnabled?: boolean;
+  bassBoostAmount?: number;
+  vocalClarityEnabled?: boolean;
+  vocalClarityAmount?: number;
 }
 
-export type AudioSettings = AudioProfile & {
+export interface AudioSettings extends AudioProfile {
+  dspStudio: boolean;
+  bassBoostEnabled: boolean;
+  bassBoostAmount: number;
+  vocalClarityEnabled: boolean;
+  vocalClarityAmount: number;
   bypass: boolean;
-};
+}
 
 export const DEFAULT_SETTINGS: AudioSettings = {
   id: "balanced",
@@ -24,6 +34,11 @@ export const DEFAULT_SETTINGS: AudioSettings = {
   preamp: 0,
   compressor: false,
   autoHeadroom: true,
+  dspStudio: false,
+  bassBoostEnabled: false,
+  bassBoostAmount: 3,
+  vocalClarityEnabled: false,
+  vocalClarityAmount: 2,
   bypass: false,
 };
 
@@ -39,6 +54,9 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: false,
     autoHeadroom: true,
+    dspStudio: true,
+    bassBoostEnabled: true,
+    bassBoostAmount: 2,
   },
   {
     id: "deep-bass",
@@ -50,6 +68,9 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: true,
     autoHeadroom: true,
+    dspStudio: true,
+    bassBoostEnabled: true,
+    bassBoostAmount: 4,
   },
   {
     id: "vocal-clarity",
@@ -61,6 +82,9 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: false,
     autoHeadroom: true,
+    dspStudio: true,
+    vocalClarityEnabled: true,
+    vocalClarityAmount: 3,
   },
   {
     id: "electronic",
@@ -72,6 +96,9 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: true,
     autoHeadroom: true,
+    dspStudio: true,
+    bassBoostEnabled: true,
+    bassBoostAmount: 3,
   },
   {
     id: "rock",
@@ -83,6 +110,9 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: true,
     autoHeadroom: true,
+    dspStudio: true,
+    bassBoostEnabled: true,
+    bassBoostAmount: 2,
   },
   {
     id: "night",
@@ -94,6 +124,7 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: true,
     autoHeadroom: true,
+    dspStudio: true,
   },
   {
     id: "studio",
@@ -116,6 +147,9 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: true,
     autoHeadroom: true,
+    dspStudio: true,
+    bassBoostEnabled: true,
+    bassBoostAmount: 4,
   },
   {
     id: "pop",
@@ -171,6 +205,7 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: true,
     autoHeadroom: true,
+    dspStudio: true,
   },
   {
     id: "gaming",
@@ -182,6 +217,9 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: true,
     autoHeadroom: true,
+    dspStudio: true,
+    vocalClarityEnabled: true,
+    vocalClarityAmount: 2,
   },
   {
     id: "party",
@@ -193,11 +231,40 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: true,
     autoHeadroom: true,
+    dspStudio: true,
+    bassBoostEnabled: true,
+    bassBoostAmount: 3,
   },
 ];
 
+export function createAudioSettings(
+  profile: AudioProfile,
+  bypass: boolean,
+): AudioSettings {
+  return {
+    ...DEFAULT_SETTINGS,
+    ...profile,
+    dspStudio: profile.dspStudio ?? false,
+    bassBoostEnabled: profile.bassBoostEnabled ?? false,
+    bassBoostAmount: clampValue(profile.bassBoostAmount ?? 3, 0, 6),
+    vocalClarityEnabled: profile.vocalClarityEnabled ?? false,
+    vocalClarityAmount: clampValue(profile.vocalClarityAmount ?? 2, 0, 6),
+    bypass,
+  };
+}
+
 export function calculateHeadroom(
-  settings: Pick<AudioSettings, "bass" | "clarity" | "treble" | "autoHeadroom">,
+  settings: Pick<AudioProfile, "bass" | "clarity" | "treble" | "autoHeadroom"> &
+    Partial<
+      Pick<
+        AudioSettings,
+        | "dspStudio"
+        | "bassBoostEnabled"
+        | "bassBoostAmount"
+        | "vocalClarityEnabled"
+        | "vocalClarityAmount"
+      >
+    >,
 ): number {
   if (!settings.autoHeadroom) {
     return 0;
@@ -207,7 +274,12 @@ export function calculateHeadroom(
     Math.max(0, settings.bass) +
     Math.max(0, settings.clarity) +
     Math.max(0, settings.treble);
-  return boost > 0 ? -boost : 0;
+  const dspBoost = settings.dspStudio
+    ? (settings.bassBoostEnabled ? (settings.bassBoostAmount ?? 0) : 0) +
+      (settings.vocalClarityEnabled ? (settings.vocalClarityAmount ?? 0) : 0)
+    : 0;
+  const totalBoost = boost + dspBoost;
+  return totalBoost > 0 ? -totalBoost : 0;
 }
 
 export function clampValue(value: number, min: number, max: number): number {

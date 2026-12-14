@@ -16,10 +16,12 @@ The initial proof of concept established:
 
 The current popup also provides built-in sound profiles, locally saved custom
 presets, bass/clarity/treble controls, gentle compression, automatic EQ
-headroom, and a final limiter. Processing continues after the popup closes.
-Presets and controls are saved locally. When switching tabs, explicitly choose
-**Process this tab with the same preset** to move capture; audio capture never
-silently follows a tab.
+headroom, a final limiter, and a **DSP Studio** switch that reveals
+independently configurable Bass Boost, Vocal Clarity, and compression modules.
+Custom presets save the DSP mode and effect parameters too. Processing
+continues after the popup closes. Presets and controls are saved locally. When
+switching tabs, explicitly choose **Process this tab with the same preset** to
+move capture; audio capture never silently follows a tab.
 
 ## Development
 

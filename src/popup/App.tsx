@@ -3,6 +3,7 @@ import {
   BUILT_IN_PRESETS,
   calculateHeadroom,
   clampValue,
+  createAudioSettings,
   DEFAULT_SETTINGS,
   type AudioProfile,
   type AudioSettings,
@@ -40,6 +41,7 @@ function readProfile(value: unknown): AudioProfile | null {
   if (!isProfile(value)) {
     return null;
   }
+  const extended = value as Partial<AudioSettings>;
   return {
     ...value,
     id: value.id.slice(0, 100),
@@ -49,6 +51,11 @@ function readProfile(value: unknown): AudioProfile | null {
     clarity: clampValue(value.clarity, -9, 9),
     treble: clampValue(value.treble, -9, 9),
     preamp: clampValue(value.preamp, -12, 6),
+    dspStudio: extended.dspStudio === true,
+    bassBoostEnabled: extended.bassBoostEnabled === true,
+    bassBoostAmount: clampValue(extended.bassBoostAmount ?? 3, 0, 6),
+    vocalClarityEnabled: extended.vocalClarityEnabled === true,
+    vocalClarityAmount: clampValue(extended.vocalClarityAmount ?? 2, 0, 6),
   };
 }
 
@@ -64,7 +71,7 @@ function readSettings(value: unknown): AudioSettings {
     typeof value.bypass === "boolean"
       ? value.bypass
       : false;
-  return { ...profile, bypass };
+  return createAudioSettings(profile, bypass);
 }
 
 function getErrorMessage(error: unknown): string {
@@ -198,7 +205,7 @@ export function App() {
       (item) => item.id === id,
     );
     if (!preset) return;
-    setSettings({ ...preset, bypass: settings.bypass });
+    setSettings(createAudioSettings(preset, settings.bypass));
     setError("");
   }
 
@@ -270,12 +277,17 @@ export function App() {
       preamp: settings.preamp,
       compressor: settings.compressor,
       autoHeadroom: settings.autoHeadroom,
+      dspStudio: settings.dspStudio,
+      bassBoostEnabled: settings.bassBoostEnabled,
+      bassBoostAmount: settings.bassBoostAmount,
+      vocalClarityEnabled: settings.vocalClarityEnabled,
+      vocalClarityAmount: settings.vocalClarityAmount,
     };
     setCustomPresets((current) => [
       ...current.filter((item) => item.id !== preset.id),
       preset,
     ]);
-    setSettings({ ...preset, bypass: settings.bypass });
+    setSettings(createAudioSettings(preset, settings.bypass));
     setCustomName("");
     setError("");
   }
@@ -435,7 +447,7 @@ export function App() {
         </label>
       </section>
 
-      <section className="dsp-controls" aria-label="DSP protection and effects">
+      <section className="dsp-controls" aria-label="Processing protection">
         <label className="toggle">
           <span>
             <strong>Auto headroom</strong>
@@ -456,20 +468,6 @@ export function App() {
         </label>
         <label className="toggle">
           <span>
-            <strong>Gentle compression</strong>
-            <small>Smooths loud peaks; limiter is always active</small>
-          </span>
-          <input
-            type="checkbox"
-            checked={settings.compressor}
-            disabled={!ready}
-            onChange={(event) =>
-              updateSetting("compressor", event.target.checked)
-            }
-          />
-        </label>
-        <label className="toggle">
-          <span>
             <strong>Quick bypass</strong>
             <small>Compare with the original sound</small>
           </span>
@@ -480,6 +478,111 @@ export function App() {
             onChange={(event) => updateSetting("bypass", event.target.checked)}
           />
         </label>
+      </section>
+
+      <section className="dsp-studio" aria-label="DSP Studio">
+        <label className="toggle dsp-master">
+          <span>
+            <strong>DSP Studio</strong>
+            <small>Toggle additional audio effects</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.dspStudio}
+            disabled={!ready}
+            onChange={(event) =>
+              updateSetting("dspStudio", event.target.checked)
+            }
+          />
+        </label>
+
+        {settings.dspStudio && (
+          <div className="dsp-menu">
+            <p className="dsp-chain">Effect chain · tone → effects → limiter</p>
+            <label className="toggle">
+              <span>
+                <strong>Bass Boost</strong>
+                <small>Low-frequency enhancement</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.bassBoostEnabled}
+                disabled={!ready}
+                onChange={(event) =>
+                  updateSetting("bassBoostEnabled", event.target.checked)
+                }
+              />
+            </label>
+            {settings.bassBoostEnabled && (
+              <label className="effect-amount">
+                <span>Boost amount</span>
+                <strong>{settings.bassBoostAmount} dB</strong>
+                <input
+                  type="range"
+                  min="0"
+                  max="6"
+                  step="0.5"
+                  value={settings.bassBoostAmount}
+                  disabled={!ready}
+                  onChange={(event) =>
+                    updateSetting("bassBoostAmount", Number(event.target.value))
+                  }
+                />
+              </label>
+            )}
+            <label className="toggle">
+              <span>
+                <strong>Vocal Clarity</strong>
+                <small>Presence enhancement for voices</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.vocalClarityEnabled}
+                disabled={!ready}
+                onChange={(event) =>
+                  updateSetting("vocalClarityEnabled", event.target.checked)
+                }
+              />
+            </label>
+            {settings.vocalClarityEnabled && (
+              <label className="effect-amount">
+                <span>Clarity amount</span>
+                <strong>{settings.vocalClarityAmount} dB</strong>
+                <input
+                  type="range"
+                  min="0"
+                  max="6"
+                  step="0.5"
+                  value={settings.vocalClarityAmount}
+                  disabled={!ready}
+                  onChange={(event) =>
+                    updateSetting(
+                      "vocalClarityAmount",
+                      Number(event.target.value),
+                    )
+                  }
+                />
+              </label>
+            )}
+            <label className="toggle">
+              <span>
+                <strong>Gentle Compression</strong>
+                <small>Smooth loud peaks</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.compressor}
+                disabled={!ready}
+                onChange={(event) =>
+                  updateSetting("compressor", event.target.checked)
+                }
+              />
+            </label>
+            <p className="limiter-note">
+              Output limiter remains enabled whenever DSP processing is active.
+            </p>
+          </div>
+        )}
       </section>
 
       <section className="custom-save" aria-label="Save a custom preset">

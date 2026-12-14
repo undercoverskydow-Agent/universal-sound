@@ -19,6 +19,8 @@ function createAudioGraph() {
     bass: audioContext.createBiquadFilter(),
     clarity: audioContext.createBiquadFilter(),
     treble: audioContext.createBiquadFilter(),
+    bassBoost: audioContext.createBiquadFilter(),
+    vocalClarity: audioContext.createBiquadFilter(),
     compressor: audioContext.createDynamicsCompressor(),
     limiter: audioContext.createDynamicsCompressor(),
     wet: audioContext.createGain(),
@@ -31,6 +33,11 @@ function createAudioGraph() {
   nodes.clarity.Q.value = 0.8;
   nodes.treble.type = "highshelf";
   nodes.treble.frequency.value = 7000;
+  nodes.bassBoost.type = "lowshelf";
+  nodes.bassBoost.frequency.value = 65;
+  nodes.vocalClarity.type = "peaking";
+  nodes.vocalClarity.frequency.value = 3200;
+  nodes.vocalClarity.Q.value = 0.9;
   nodes.compressor.attack.value = 0.01;
   nodes.compressor.release.value = 0.18;
   nodes.limiter.threshold.value = -1;
@@ -45,7 +52,9 @@ function createAudioGraph() {
   nodes.preamp.connect(nodes.bass);
   nodes.bass.connect(nodes.clarity);
   nodes.clarity.connect(nodes.treble);
-  nodes.treble.connect(nodes.compressor);
+  nodes.treble.connect(nodes.bassBoost);
+  nodes.bassBoost.connect(nodes.vocalClarity);
+  nodes.vocalClarity.connect(nodes.compressor);
   nodes.compressor.connect(nodes.limiter);
   nodes.limiter.connect(nodes.wet);
   nodes.wet.connect(audioContext.destination);
@@ -62,27 +71,39 @@ function applySettings(settings) {
   const clarity = clamp(settings.clarity, -9, 9);
   const treble = clamp(settings.treble, -9, 9);
   const preamp = clamp(settings.preamp, -12, 6);
-  const compensation = settings.autoHeadroom
-    ? -(Math.max(0, bass) + Math.max(0, clarity) + Math.max(0, treble))
-    : 0;
+  const dspStudio = settings.dspStudio === true;
+  const bassBoost =
+    dspStudio && settings.bassBoostEnabled
+      ? clamp(settings.bassBoostAmount, 0, 6)
+      : 0;
+  const vocalClarity =
+    dspStudio && settings.vocalClarityEnabled
+      ? clamp(settings.vocalClarityAmount, 0, 6)
+      : 0;
+  const boost =
+    Math.max(0, bass) +
+    Math.max(0, clarity) +
+    Math.max(0, treble) +
+    bassBoost +
+    vocalClarity;
+  const compensation = settings.autoHeadroom ? -boost : 0;
   const effectivePreamp = clamp(preamp + compensation, -30, 6);
+  const compressorEnabled = dspStudio && settings.compressor;
 
   nodes.bass.gain.setTargetAtTime(bass, now, 0.025);
   nodes.clarity.gain.setTargetAtTime(clarity, now, 0.025);
   nodes.treble.gain.setTargetAtTime(treble, now, 0.025);
+  nodes.bassBoost.gain.setTargetAtTime(bassBoost, now, 0.025);
+  nodes.vocalClarity.gain.setTargetAtTime(vocalClarity, now, 0.025);
   nodes.preamp.gain.setTargetAtTime(dbToGain(effectivePreamp), now, 0.025);
   nodes.compressor.threshold.setTargetAtTime(
-    settings.compressor ? -18 : 0,
+    compressorEnabled ? -18 : 0,
     now,
     0.025,
   );
-  nodes.compressor.knee.setTargetAtTime(
-    settings.compressor ? 8 : 0,
-    now,
-    0.025,
-  );
+  nodes.compressor.knee.setTargetAtTime(compressorEnabled ? 8 : 0, now, 0.025);
   nodes.compressor.ratio.setTargetAtTime(
-    settings.compressor ? 2.5 : 1,
+    compressorEnabled ? 2.5 : 1,
     now,
     0.025,
   );

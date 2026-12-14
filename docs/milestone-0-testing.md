@@ -10,6 +10,9 @@ exercise browser tab capture or output routing.
 - [ ] Start requires one explicit user action.
 - [ ] Audio continues playing after capture starts.
 - [ ] Selecting a built-in profile produces its expected tonal change.
+- [ ] DSP Studio can be switched on/off without resetting the selected profile.
+- [ ] DSP Studio exposes independent Bass Boost, Vocal Clarity, and compression controls.
+- [ ] Saving and reloading a custom preset restores its DSP mode and effect settings.
 - [ ] Bass, clarity, and treble changes update processing in real time.
 - [ ] Auto headroom reduces preamp gain for positive EQ boosts.
 - [ ] The output limiter and optional gentle compressor behave without audible pumping.
