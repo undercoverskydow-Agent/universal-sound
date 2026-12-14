@@ -9,18 +9,26 @@ export interface AudioProfile {
   compressor: boolean;
   autoHeadroom: boolean;
   dspStudio?: boolean;
+  bassControlEnabled?: boolean;
+  bassControlAmount?: number;
   bassBoostEnabled?: boolean;
   bassBoostAmount?: number;
   vocalClarityEnabled?: boolean;
   vocalClarityAmount?: number;
+  loudnessEnabled?: boolean;
+  loudnessAmount?: number;
 }
 
 export interface AudioSettings extends AudioProfile {
   dspStudio: boolean;
+  bassControlEnabled: boolean;
+  bassControlAmount: number;
   bassBoostEnabled: boolean;
   bassBoostAmount: number;
   vocalClarityEnabled: boolean;
   vocalClarityAmount: number;
+  loudnessEnabled: boolean;
+  loudnessAmount: number;
   bypass: boolean;
 }
 
@@ -34,11 +42,15 @@ export const DEFAULT_SETTINGS: AudioSettings = {
   preamp: 0,
   compressor: false,
   autoHeadroom: true,
-  dspStudio: false,
+  dspStudio: true,
+  bassControlEnabled: false,
+  bassControlAmount: 2,
   bassBoostEnabled: false,
   bassBoostAmount: 3,
   vocalClarityEnabled: false,
   vocalClarityAmount: 2,
+  loudnessEnabled: true,
+  loudnessAmount: 35,
   bypass: false,
 };
 
@@ -83,6 +95,8 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     compressor: false,
     autoHeadroom: true,
     dspStudio: true,
+    bassControlEnabled: true,
+    bassControlAmount: 2,
     vocalClarityEnabled: true,
     vocalClarityAmount: 3,
   },
@@ -136,6 +150,9 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     preamp: 0,
     compressor: false,
     autoHeadroom: true,
+    dspStudio: false,
+    bassControlEnabled: false,
+    loudnessEnabled: false,
   },
   {
     id: "hip-hop",
@@ -218,6 +235,8 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     compressor: true,
     autoHeadroom: true,
     dspStudio: true,
+    bassControlEnabled: true,
+    bassControlAmount: 2,
     vocalClarityEnabled: true,
     vocalClarityAmount: 2,
   },
@@ -235,6 +254,25 @@ export const BUILT_IN_PRESETS: AudioProfile[] = [
     bassBoostEnabled: true,
     bassBoostAmount: 3,
   },
+  {
+    id: "car-cabin",
+    name: "Car Cabin",
+    description:
+      "Generic car-listening starting profile; not measured for a specific vehicle.",
+    bass: 1,
+    clarity: 2,
+    treble: 2,
+    preamp: 0,
+    compressor: true,
+    autoHeadroom: true,
+    dspStudio: true,
+    bassControlEnabled: true,
+    bassControlAmount: 2,
+    vocalClarityEnabled: true,
+    vocalClarityAmount: 1.5,
+    loudnessEnabled: true,
+    loudnessAmount: 40,
+  },
 ];
 
 export function createAudioSettings(
@@ -245,12 +283,28 @@ export function createAudioSettings(
     ...DEFAULT_SETTINGS,
     ...profile,
     dspStudio: profile.dspStudio ?? false,
+    bassControlEnabled: profile.bassControlEnabled ?? false,
+    bassControlAmount: clampValue(profile.bassControlAmount ?? 2, 0, 6),
     bassBoostEnabled: profile.bassBoostEnabled ?? false,
     bassBoostAmount: clampValue(profile.bassBoostAmount ?? 3, 0, 6),
     vocalClarityEnabled: profile.vocalClarityEnabled ?? false,
     vocalClarityAmount: clampValue(profile.vocalClarityAmount ?? 2, 0, 6),
+    loudnessEnabled:
+      profile.loudnessEnabled ?? DEFAULT_SETTINGS.loudnessEnabled,
+    loudnessAmount: clampValue(
+      profile.loudnessAmount ?? DEFAULT_SETTINGS.loudnessAmount,
+      0,
+      100,
+    ),
     bypass,
   };
+}
+
+export function calculateLoudnessMakeup(
+  amount: number,
+  enabled: boolean,
+): number {
+  return enabled ? clampValue(amount, 0, 100) * 0.04 : 0;
 }
 
 export function calculateHeadroom(

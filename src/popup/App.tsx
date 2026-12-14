@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   BUILT_IN_PRESETS,
   calculateHeadroom,
+  calculateLoudnessMakeup,
   clampValue,
   createAudioSettings,
   DEFAULT_SETTINGS,
@@ -52,10 +53,17 @@ function readProfile(value: unknown): AudioProfile | null {
     treble: clampValue(value.treble, -9, 9),
     preamp: clampValue(value.preamp, -12, 6),
     dspStudio: extended.dspStudio === true,
+    bassControlEnabled: extended.bassControlEnabled === true,
+    bassControlAmount: clampValue(extended.bassControlAmount ?? 2, 0, 6),
     bassBoostEnabled: extended.bassBoostEnabled === true,
     bassBoostAmount: clampValue(extended.bassBoostAmount ?? 3, 0, 6),
     vocalClarityEnabled: extended.vocalClarityEnabled === true,
     vocalClarityAmount: clampValue(extended.vocalClarityAmount ?? 2, 0, 6),
+    loudnessEnabled:
+      typeof extended.loudnessEnabled === "boolean"
+        ? extended.loudnessEnabled
+        : true,
+    loudnessAmount: clampValue(extended.loudnessAmount ?? 35, 0, 100),
   };
 }
 
@@ -278,10 +286,14 @@ export function App() {
       compressor: settings.compressor,
       autoHeadroom: settings.autoHeadroom,
       dspStudio: settings.dspStudio,
+      bassControlEnabled: settings.bassControlEnabled,
+      bassControlAmount: settings.bassControlAmount,
       bassBoostEnabled: settings.bassBoostEnabled,
       bassBoostAmount: settings.bassBoostAmount,
       vocalClarityEnabled: settings.vocalClarityEnabled,
       vocalClarityAmount: settings.vocalClarityAmount,
+      loudnessEnabled: settings.loudnessEnabled,
+      loudnessAmount: settings.loudnessAmount,
     };
     setCustomPresets((current) => [
       ...current.filter((item) => item.id !== preset.id),
@@ -305,25 +317,40 @@ export function App() {
     (preset) => preset.id === settings.id,
   );
   const headroom = calculateHeadroom(settings);
+  const loudnessMakeup = calculateLoudnessMakeup(
+    settings.loudnessAmount,
+    settings.dspStudio && settings.loudnessEnabled,
+  );
   const processingThisTab = processing && sourceTabId === activeTabId;
 
   return (
     <main className="app">
       <header>
-        <div>
-          <p className="eyebrow">Universal Audio</p>
-          <h1>Premium sound</h1>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            UA
+          </span>
+          <div>
+            <p className="eyebrow">Universal Audio / Drive</p>
+            <h1>Drive Audio</h1>
+          </div>
         </div>
         <span className={`status ${processing ? "status-active" : ""}`}>
           {processing ? "Processing" : "Stopped"}
         </span>
       </header>
 
-      <section className="source" aria-label="Audio source">
-        <span>{processing ? "Processing" : "Active tab"}</span>
-        <strong title={processing ? sourceTitle : activeTabTitle}>
-          {processing ? sourceTitle : activeTabTitle}
-        </strong>
+      <section className="source dashboard-card" aria-label="Audio source">
+        <span className={`source-indicator ${processing ? "is-live" : ""}`} />
+        <div className="source-details">
+          <span>{processing ? "LIVE INPUT" : "CURRENT TAB"}</span>
+          <strong title={processing ? sourceTitle : activeTabTitle}>
+            {processing ? sourceTitle : activeTabTitle}
+          </strong>
+        </div>
+        <span className="source-protection">
+          {processing ? "DSP ACTIVE" : "READY"}
+        </span>
       </section>
 
       {processing && !processingThisTab && (
@@ -339,7 +366,11 @@ export function App() {
       )}
 
       <section className="preset-picker">
-        <label htmlFor="preset-select">Sound profile</label>
+        <div className="section-heading">
+          <span>01 / SOUND PROFILE</span>
+          <span>LOCAL</span>
+        </div>
+        <label htmlFor="preset-select">Listening profile</label>
         <select
           id="preset-select"
           value={settings.id}
@@ -367,8 +398,17 @@ export function App() {
           )}
         </select>
         <p>{settings.description}</p>
+        {settings.id === "car-cabin" && (
+          <p className="profile-caveat">
+            Generic car starting point; not a measured tune for your vehicle.
+          </p>
+        )}
       </section>
 
+      <div className="section-heading tone-heading">
+        <span>02 / TONE</span>
+        <span>HEADROOM {settings.autoHeadroom ? "GUARDED" : "MANUAL"}</span>
+      </div>
       <section className="controls" aria-label="Sound controls">
         <label>
           <span>Bass</span>
@@ -501,6 +541,40 @@ export function App() {
             <p className="dsp-chain">Effect chain · tone → effects → limiter</p>
             <label className="toggle">
               <span>
+                <strong>Bass Control</strong>
+                <small>Trim low-mid boom for a tighter cabin sound</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.bassControlEnabled}
+                disabled={!ready}
+                onChange={(event) =>
+                  updateSetting("bassControlEnabled", event.target.checked)
+                }
+              />
+            </label>
+            {settings.bassControlEnabled && (
+              <label className="effect-amount">
+                <span>Low-mid cut</span>
+                <strong>−{settings.bassControlAmount} dB</strong>
+                <input
+                  type="range"
+                  min="0"
+                  max="6"
+                  step="0.5"
+                  value={settings.bassControlAmount}
+                  disabled={!ready}
+                  onChange={(event) =>
+                    updateSetting(
+                      "bassControlAmount",
+                      Number(event.target.value),
+                    )
+                  }
+                />
+              </label>
+            )}
+            <label className="toggle">
+              <span>
                 <strong>Bass Boost</strong>
                 <small>Low-frequency enhancement</small>
               </span>
@@ -578,8 +652,42 @@ export function App() {
                 }
               />
             </label>
+            <label className="toggle">
+              <span>
+                <strong>Perceived Loudness</strong>
+                <small>Controlled dynamics and capped make-up gain</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.loudnessEnabled}
+                disabled={!ready}
+                onChange={(event) =>
+                  updateSetting("loudnessEnabled", event.target.checked)
+                }
+              />
+            </label>
+            {settings.loudnessEnabled && (
+              <label className="effect-amount">
+                <span>Intensity</span>
+                <strong>
+                  {settings.loudnessAmount}% · +{loudnessMakeup.toFixed(1)} dB
+                </strong>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value={settings.loudnessAmount}
+                  disabled={!ready}
+                  onChange={(event) =>
+                    updateSetting("loudnessAmount", Number(event.target.value))
+                  }
+                />
+              </label>
+            )}
             <p className="limiter-note">
-              Output limiter remains enabled whenever DSP processing is active.
+              Peak limiter targets −2 dBFS; use your device volume for final
+              listening level.
             </p>
           </div>
         )}

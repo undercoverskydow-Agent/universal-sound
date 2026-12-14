@@ -12,6 +12,9 @@ exercise browser tab capture or output routing.
 - [ ] Selecting a built-in profile produces its expected tonal change.
 - [ ] DSP Studio can be switched on/off without resetting the selected profile.
 - [ ] DSP Studio exposes independent Bass Boost, Vocal Clarity, and compression controls.
+- [ ] Bass Control reduces low-mid boom without making the signal louder.
+- [ ] Perceived-loudness intensity remains capped at +4 dB makeup gain and the limiter stays last.
+- [ ] Car Cabin is clearly labeled as generic, not a measured vehicle correction.
 - [ ] Saving and reloading a custom preset restores its DSP mode and effect settings.
 - [ ] Bass, clarity, and treble changes update processing in real time.
 - [ ] Auto headroom reduces preamp gain for positive EQ boosts.

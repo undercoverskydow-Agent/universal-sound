@@ -19,9 +19,12 @@ function createAudioGraph() {
     bass: audioContext.createBiquadFilter(),
     clarity: audioContext.createBiquadFilter(),
     treble: audioContext.createBiquadFilter(),
+    bassControl: audioContext.createBiquadFilter(),
     bassBoost: audioContext.createBiquadFilter(),
     vocalClarity: audioContext.createBiquadFilter(),
     compressor: audioContext.createDynamicsCompressor(),
+    loudnessCompressor: audioContext.createDynamicsCompressor(),
+    loudnessGain: audioContext.createGain(),
     limiter: audioContext.createDynamicsCompressor(),
     wet: audioContext.createGain(),
   };
@@ -33,6 +36,9 @@ function createAudioGraph() {
   nodes.clarity.Q.value = 0.8;
   nodes.treble.type = "highshelf";
   nodes.treble.frequency.value = 7000;
+  nodes.bassControl.type = "peaking";
+  nodes.bassControl.frequency.value = 180;
+  nodes.bassControl.Q.value = 0.9;
   nodes.bassBoost.type = "lowshelf";
   nodes.bassBoost.frequency.value = 65;
   nodes.vocalClarity.type = "peaking";
@@ -40,7 +46,9 @@ function createAudioGraph() {
   nodes.vocalClarity.Q.value = 0.9;
   nodes.compressor.attack.value = 0.01;
   nodes.compressor.release.value = 0.18;
-  nodes.limiter.threshold.value = -1;
+  nodes.loudnessCompressor.attack.value = 0.008;
+  nodes.loudnessCompressor.release.value = 0.18;
+  nodes.limiter.threshold.value = -2;
   nodes.limiter.knee.value = 0;
   nodes.limiter.ratio.value = 20;
   nodes.limiter.attack.value = 0.003;
@@ -52,10 +60,13 @@ function createAudioGraph() {
   nodes.preamp.connect(nodes.bass);
   nodes.bass.connect(nodes.clarity);
   nodes.clarity.connect(nodes.treble);
-  nodes.treble.connect(nodes.bassBoost);
+  nodes.treble.connect(nodes.bassControl);
+  nodes.bassControl.connect(nodes.bassBoost);
   nodes.bassBoost.connect(nodes.vocalClarity);
   nodes.vocalClarity.connect(nodes.compressor);
-  nodes.compressor.connect(nodes.limiter);
+  nodes.compressor.connect(nodes.loudnessCompressor);
+  nodes.loudnessCompressor.connect(nodes.loudnessGain);
+  nodes.loudnessGain.connect(nodes.limiter);
   nodes.limiter.connect(nodes.wet);
   nodes.wet.connect(audioContext.destination);
 }
@@ -72,6 +83,10 @@ function applySettings(settings) {
   const treble = clamp(settings.treble, -9, 9);
   const preamp = clamp(settings.preamp, -12, 6);
   const dspStudio = settings.dspStudio === true;
+  const bassControl =
+    dspStudio && settings.bassControlEnabled
+      ? -clamp(settings.bassControlAmount, 0, 6)
+      : 0;
   const bassBoost =
     dspStudio && settings.bassBoostEnabled
       ? clamp(settings.bassBoostAmount, 0, 6)
@@ -89,10 +104,16 @@ function applySettings(settings) {
   const compensation = settings.autoHeadroom ? -boost : 0;
   const effectivePreamp = clamp(preamp + compensation, -30, 6);
   const compressorEnabled = dspStudio && settings.compressor;
+  const loudnessEnabled = dspStudio && settings.loudnessEnabled;
+  const loudnessAmount = clamp(settings.loudnessAmount, 0, 100);
+  const loudnessMakeup = loudnessEnabled ? loudnessAmount * 0.04 : 0;
+  const loudnessThreshold = -14 - loudnessAmount * 0.1;
+  const loudnessRatio = 2 + loudnessAmount * 0.035;
 
   nodes.bass.gain.setTargetAtTime(bass, now, 0.025);
   nodes.clarity.gain.setTargetAtTime(clarity, now, 0.025);
   nodes.treble.gain.setTargetAtTime(treble, now, 0.025);
+  nodes.bassControl.gain.setTargetAtTime(bassControl, now, 0.025);
   nodes.bassBoost.gain.setTargetAtTime(bassBoost, now, 0.025);
   nodes.vocalClarity.gain.setTargetAtTime(vocalClarity, now, 0.025);
   nodes.preamp.gain.setTargetAtTime(dbToGain(effectivePreamp), now, 0.025);
@@ -107,6 +128,22 @@ function applySettings(settings) {
     now,
     0.025,
   );
+  nodes.loudnessCompressor.threshold.setTargetAtTime(
+    loudnessEnabled ? loudnessThreshold : 0,
+    now,
+    0.025,
+  );
+  nodes.loudnessCompressor.knee.setTargetAtTime(
+    loudnessEnabled ? 8 : 0,
+    now,
+    0.025,
+  );
+  nodes.loudnessCompressor.ratio.setTargetAtTime(
+    loudnessEnabled ? loudnessRatio : 1,
+    now,
+    0.025,
+  );
+  nodes.loudnessGain.gain.setTargetAtTime(dbToGain(loudnessMakeup), now, 0.025);
   nodes.dry.gain.setTargetAtTime(settings.bypass ? 1 : 0, now, 0.015);
   nodes.wet.gain.setTargetAtTime(settings.bypass ? 0 : 1, now, 0.015);
   activeSettings = settings;
