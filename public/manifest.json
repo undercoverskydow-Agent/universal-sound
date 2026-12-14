@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Universal Audio",
+  "description": "Browser-tab audio equalizer and DSP proof of concept.",
+  "version": "0.1.0",
+  "permissions": ["tabCapture", "activeTab"],
+  "action": {
+    "default_title": "Universal Audio",
+    "default_popup": "index.html"
+  }
+}
