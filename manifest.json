@@ -6,6 +6,6 @@
   "permissions": ["tabCapture", "activeTab"],
   "action": {
     "default_title": "Universal Audio",
-    "default_popup": "index.html"
+    "default_popup": "dist/index.html"
   }
 }

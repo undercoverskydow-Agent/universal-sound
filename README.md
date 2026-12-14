@@ -26,8 +26,9 @@ npm test
 npm run build
 ```
 
-The build emits the source manifest, popup page, and bundled assets into `dist/`
-and verifies that the output is a valid unpacked extension.
+The build emits the popup page and bundled assets into `dist/` and verifies the
+extension package. The root manifest points to the built popup, so either the
+repository root or `dist/` can be loaded as an unpacked extension after building.
 
 ## Load the POC in Chrome
 
@@ -35,7 +36,8 @@ and verifies that the output is a valid unpacked extension.
 2. Open `chrome://extensions`.
 3. Enable Developer mode.
 4. Choose **Load unpacked**.
-5. Select this repository's `dist/` directory.
+5. Select this repository's `dist/` directory (recommended). The repository
+   root also works after the build.
 6. Open a supported YouTube or media tab.
 7. Pin and open the Universal Audio extension popup from the browser toolbar.
 8. Click "Start processing".

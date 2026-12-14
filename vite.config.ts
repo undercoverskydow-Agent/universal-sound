@@ -10,15 +10,19 @@ export default defineConfig({
       name: "emit-chrome-extension-manifest",
       apply: "build",
       generateBundle() {
-        const manifest = readFileSync(resolve(process.cwd(), "manifest.json"), "utf8");
+        const manifest = JSON.parse(
+          readFileSync(resolve(process.cwd(), "manifest.json"), "utf8"),
+        );
+        manifest.action.default_popup = "index.html";
         this.emitFile({
           type: "asset",
           fileName: "manifest.json",
-          source: manifest,
+          source: `${JSON.stringify(manifest, null, 2)}\n`,
         });
       },
     },
   ],
+  base: "./",
   build: {
     outDir: "dist",
     rollupOptions: {
