@@ -686,8 +686,8 @@ export function App() {
               </label>
             )}
             <p className="limiter-note">
-              Peak limiter targets −2 dBFS; use your device volume for final
-              listening level.
+              Up to +6 dB makeup; peak limiter targets −2 dBFS. Start with your
+              device volume low—the limiter cannot make listening volume safe.
             </p>
           </div>
         )}

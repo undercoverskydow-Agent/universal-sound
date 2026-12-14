@@ -18,7 +18,7 @@ The current popup also provides built-in sound profiles, locally saved custom
 presets, bass/clarity/treble controls, gentle compression, automatic EQ
 headroom, a final limiter, and a **DSP Studio** switch that reveals
 independently configurable Bass Control, Bass Boost, Vocal Clarity, compression,
-and perceived-loudness modules. Loudness makeup gain is capped at +4 dB before
+and perceived-loudness modules. Loudness makeup gain is capped at +6 dB before
 the output limiter, whose target is −2 dBFS. The Car Cabin profile is a generic
 starting point, not measured vehicle correction. Custom presets save DSP mode
 and effect parameters too. Processing continues after the popup closes.

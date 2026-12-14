@@ -67,11 +67,11 @@ describe("audio profiles", () => {
     expect(calculateHeadroom(settings)).toBe(-8);
   });
 
-  it("limits loudness makeup gain to a controlled four-decibel maximum", () => {
-    expect(calculateLoudnessMakeup(35, true)).toBeCloseTo(1.4);
-    expect(calculateLoudnessMakeup(100, true)).toBe(4);
+  it("limits loudness makeup gain to a controlled six-decibel maximum", () => {
+    expect(calculateLoudnessMakeup(35, true)).toBeCloseTo(2.1);
+    expect(calculateLoudnessMakeup(100, true)).toBe(6);
     expect(calculateLoudnessMakeup(100, false)).toBe(0);
-    expect(calculateLoudnessMakeup(150, true)).toBe(4);
+    expect(calculateLoudnessMakeup(150, true)).toBe(6);
   });
 
   it("labels the car profile as a generic start and reduces cabin boom", () => {

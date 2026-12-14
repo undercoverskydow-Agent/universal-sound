@@ -106,7 +106,7 @@ function applySettings(settings) {
   const compressorEnabled = dspStudio && settings.compressor;
   const loudnessEnabled = dspStudio && settings.loudnessEnabled;
   const loudnessAmount = clamp(settings.loudnessAmount, 0, 100);
-  const loudnessMakeup = loudnessEnabled ? loudnessAmount * 0.04 : 0;
+  const loudnessMakeup = loudnessEnabled ? loudnessAmount * 0.06 : 0;
   const loudnessThreshold = -14 - loudnessAmount * 0.1;
   const loudnessRatio = 2 + loudnessAmount * 0.035;
 

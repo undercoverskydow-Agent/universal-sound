@@ -304,7 +304,7 @@ export function calculateLoudnessMakeup(
   amount: number,
   enabled: boolean,
 ): number {
-  return enabled ? clampValue(amount, 0, 100) * 0.04 : 0;
+  return enabled ? clampValue(amount, 0, 100) * 0.06 : 0;
 }
 
 export function calculateHeadroom(
