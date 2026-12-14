@@ -149,9 +149,10 @@ function createAudioGraph() {
   nodes.bassPresence.connect(nodes.compressor);
   nodes.compressor.connect(nodes.loudnessCompressor);
   nodes.loudnessCompressor.connect(nodes.loudnessGain);
+  nodes.loudnessGain.connect(nodes.limiter);
   nodes.loudnessGain.connect(nodes.subLowPass);
   nodes.subLowPass.connect(nodes.subGain);
-  nodes.subGain.connect(nodes.exciterMix);
+  nodes.subGain.connect(nodes.limiter);
   nodes.loudnessGain.connect(nodes.cabinLow);
   nodes.cabinLow.connect(nodes.cabinDelay);
   nodes.cabinDelay.connect(nodes.cabinWet);
@@ -169,17 +170,14 @@ function createAudioGraph() {
   nodes.echoRightGain.connect(nodes.reverb);
   nodes.echoDry.connect(nodes.reverb);
   nodes.reverb.connect(nodes.reverbGain);
-  nodes.reverbGain.connect(nodes.exciterMix);
-  nodes.echoLeftGain.connect(nodes.exciterMix);
-  nodes.echoRightGain.connect(nodes.exciterMix);
+  nodes.cabinWet.connect(nodes.limiter);
+  nodes.echoLeftGain.connect(nodes.limiter);
+  nodes.echoRightGain.connect(nodes.limiter);
+  nodes.reverbGain.connect(nodes.limiter);
   nodes.loudnessGain.connect(nodes.exciterHighPass);
   nodes.exciterHighPass.connect(nodes.exciterShaper);
   nodes.exciterShaper.connect(nodes.exciterGain);
-  nodes.exciterGain.connect(nodes.exciterMix);
-  nodes.exciterMix.connect(nodes.widthLeft);
-  nodes.exciterMix.connect(nodes.widthRight);
-  nodes.widthLeft.connect(nodes.limiter);
-  nodes.widthRight.connect(nodes.limiter);
+  nodes.exciterGain.connect(nodes.limiter);
   nodes.limiter.connect(nodes.wet);
   nodes.wet.connect(audioContext.destination);
 }
