@@ -7,18 +7,24 @@ the extension's popup UI, not a standalone website.
 
 ## Current milestone
 
-Milestone 0 validates:
+The initial proof of concept established:
 
 - Chromium tab audio capture.
 - Routing captured audio to the browser output.
-- One real-time peaking EQ filter.
-- Preamp control.
-- Audible bypass.
+- Basic real-time EQ and preamp controls.
 - Safe start and stop behaviour.
+
+The current popup also provides built-in sound profiles, locally saved custom
+presets, bass/clarity/treble controls, gentle compression, automatic EQ
+headroom, and a final limiter. Processing continues after the popup closes.
+Presets and controls are saved locally. When switching tabs, explicitly choose
+**Process this tab with the same preset** to move capture; audio capture never
+silently follows a tab.
 
 ## Development
 
-Requires Node.js 20 or newer.
+Requires Chrome/Chromium 116 or newer for offscreen tab-audio processing.
+Node.js 20 or newer is required only when rebuilding from source.
 
 ```bash
 npm install
@@ -43,17 +49,16 @@ can be loaded as an unpacked extension.
    root.
 6. Open a supported YouTube or media tab.
 7. Pin and open the Universal Audio extension popup from the browser toolbar.
-8. Click "Start processing".
-9. Move the frequency, gain, or preamp controls.
-10. Enable quick bypass to compare with the original audio.
-11. Click "Stop processing" and verify playback remains available.
+8. Select a sound profile and click "Start processing".
+9. Adjust bass, clarity, treble, or preamp; optionally enable gentle compression.
+10. Close and reopen the popup; verify the profile and processing remain active.
+11. Switch tabs and choose "Process this tab with the same preset" to retarget it.
+12. Click "Stop processing" and verify playback returns to normal.
 
 ## Known limitations
 
-- The capture host is the popup, so closing it stops processing.
 - Capture is limited to supported browser tabs and may not work with DRM.
 - This POC has not been validated on real audio hardware.
-- It does not yet persist settings or implement preset storage.
 - It does not provide system-wide Windows or Android processing.
 
 See `docs/milestone-0-testing.md` for the manual acceptance checklist.

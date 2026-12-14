@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { BUILT_IN_PRESETS, calculateHeadroom, clampValue } from "./presets";
+
+describe("audio profiles", () => {
+  it("includes a natural default and profiles with protected headroom", () => {
+    expect(BUILT_IN_PRESETS.length).toBeGreaterThanOrEqual(15);
+    expect(BUILT_IN_PRESETS[0].id).toBe("balanced");
+    for (const preset of BUILT_IN_PRESETS) {
+      expect(preset.autoHeadroom).toBe(true);
+      expect(calculateHeadroom(preset)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it("compensates positive EQ boosts and leaves cuts uncompensated", () => {
+    expect(
+      calculateHeadroom({
+        bass: 4,
+        clarity: 0,
+        treble: 2,
+        autoHeadroom: true,
+      }),
+    ).toBe(-6);
+    expect(
+      calculateHeadroom({
+        bass: -3,
+        clarity: 0,
+        treble: -2,
+        autoHeadroom: true,
+      }),
+    ).toBe(0);
+    expect(
+      calculateHeadroom({
+        bass: 6,
+        clarity: 0,
+        treble: 2,
+        autoHeadroom: false,
+      }),
+    ).toBe(0);
+  });
+
+  it("clamps non-finite and out-of-range values", () => {
+    expect(clampValue(20, -12, 12)).toBe(12);
+    expect(clampValue(-20, -12, 12)).toBe(-12);
+    expect(clampValue(Number.NaN, -12, 12)).toBe(0);
+  });
+});

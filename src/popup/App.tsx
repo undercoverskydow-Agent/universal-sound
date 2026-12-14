@@ -1,141 +1,555 @@
-import { useEffect, useRef, useState } from "react";
-import { UniversalAudioEngine } from "../audio/audioEngine";
-import { captureActiveTab, type CaptureSession } from "../audio/tabCapture";
+import { useEffect, useState } from "react";
+import {
+  BUILT_IN_PRESETS,
+  calculateHeadroom,
+  clampValue,
+  DEFAULT_SETTINGS,
+  type AudioProfile,
+  type AudioSettings,
+} from "../audio/presets";
+
+interface ProcessorStatus {
+  ok: boolean;
+  active?: boolean;
+  tabId?: number | null;
+  tabTitle?: string;
+  error?: string;
+}
+
+function isProfile(value: unknown): value is AudioProfile {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const profile = value as Partial<AudioProfile>;
+  return (
+    typeof profile.id === "string" &&
+    profile.id.trim().length > 0 &&
+    typeof profile.name === "string" &&
+    profile.name.trim().length > 0 &&
+    typeof profile.description === "string" &&
+    Number.isFinite(profile.bass) &&
+    Number.isFinite(profile.clarity) &&
+    Number.isFinite(profile.treble) &&
+    Number.isFinite(profile.preamp) &&
+    typeof profile.compressor === "boolean" &&
+    typeof profile.autoHeadroom === "boolean"
+  );
+}
+
+function readProfile(value: unknown): AudioProfile | null {
+  if (!isProfile(value)) {
+    return null;
+  }
+  return {
+    ...value,
+    id: value.id.slice(0, 100),
+    name: value.name.trim().slice(0, 40),
+    description: value.description.slice(0, 160),
+    bass: clampValue(value.bass, -9, 9),
+    clarity: clampValue(value.clarity, -9, 9),
+    treble: clampValue(value.treble, -9, 9),
+    preamp: clampValue(value.preamp, -12, 6),
+  };
+}
+
+function readSettings(value: unknown): AudioSettings {
+  const profile = readProfile(value);
+  if (!profile) {
+    return DEFAULT_SETTINGS;
+  }
+  const bypass =
+    typeof value === "object" &&
+    value !== null &&
+    "bypass" in value &&
+    typeof value.bypass === "boolean"
+      ? value.bypass
+      : false;
+  return { ...profile, bypass };
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "The audio request failed.";
+}
 
 export function App() {
-  const engineRef = useRef<UniversalAudioEngine | null>(null);
-  const captureRef = useRef<CaptureSession | null>(null);
-  const [capturing, setCapturing] = useState(false);
-  const [sourceTitle, setSourceTitle] = useState("No tab selected");
+  const [settings, setSettings] = useState<AudioSettings>(DEFAULT_SETTINGS);
+  const [customPresets, setCustomPresets] = useState<AudioProfile[]>([]);
+  const [customName, setCustomName] = useState("");
+  const [activeTabId, setActiveTabId] = useState<number | null>(null);
+  const [activeTabTitle, setActiveTabTitle] = useState("No tab selected");
+  const [sourceTabId, setSourceTabId] = useState<number | null>(null);
+  const [sourceTitle, setSourceTitle] = useState("");
+  const [processing, setProcessing] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [frequency, setFrequency] = useState(1000);
-  const [gain, setGain] = useState(0);
-  const [preamp, setPreamp] = useState(0);
-  const [bypass, setBypass] = useState(false);
 
   useEffect(() => {
-    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
-      setSourceTitle(tab?.title || tab?.url || "Active tab");
-    });
+    let mounted = true;
+    const handleProcessorMessage = (message: { type?: string }) => {
+      if (message.type === "OFFSCREEN_ENDED") {
+        setProcessing(false);
+        setSourceTabId(null);
+        setSourceTitle("");
+      }
+    };
 
+    chrome.runtime.onMessage.addListener(handleProcessorMessage);
+
+    async function initialize() {
+      try {
+        const stored = await chrome.storage.local.get([
+          "audioSettings",
+          "customPresets",
+        ]);
+        if (!mounted) return;
+        setSettings(readSettings(stored.audioSettings));
+        if (Array.isArray(stored.customPresets)) {
+          const profiles = stored.customPresets
+            .map(readProfile)
+            .filter((preset): preset is AudioProfile => preset !== null);
+          setCustomPresets(profiles);
+        }
+
+        const [tab] = await chrome.tabs.query({
+          active: true,
+          currentWindow: true,
+        });
+        if (mounted) {
+          setActiveTabId(tab?.id ?? null);
+          setActiveTabTitle(tab?.title || tab?.url || "Active browser tab");
+        }
+
+        const status = (await chrome.runtime.sendMessage({
+          type: "UI_GET_STATUS",
+        })) as ProcessorStatus;
+        if (mounted) {
+          if (!status.ok) {
+            throw new Error(
+              status.error || "Could not read audio processor status.",
+            );
+          }
+          setProcessing(Boolean(status.active));
+          setSourceTabId(status.active ? (status.tabId ?? null) : null);
+          setSourceTitle(
+            status.active ? status.tabTitle || "Selected browser tab" : "",
+          );
+        }
+      } catch (caught) {
+        if (mounted) setError(getErrorMessage(caught));
+      } finally {
+        if (mounted) setReady(true);
+      }
+    }
+
+    void initialize();
     return () => {
-      captureRef.current?.stop();
-      void engineRef.current?.close();
+      mounted = false;
+      chrome.runtime.onMessage.removeListener(handleProcessorMessage);
     };
   }, []);
 
   useEffect(() => {
-    engineRef.current?.setOptions({ frequency, gain, preamp, bypass });
-  }, [frequency, gain, preamp, bypass]);
+    if (!ready) return;
 
-  async function start() {
-    setError("");
+    chrome.storage.local
+      .set({ audioSettings: settings, customPresets })
+      .catch((caught: unknown) =>
+        setError(`Could not save settings: ${getErrorMessage(caught)}`),
+      );
 
-    try {
-      const capture = await captureActiveTab();
-      const engine = engineRef.current ?? new UniversalAudioEngine();
-      engineRef.current = engine;
-      await engine.resume();
-      engine.connectStream(capture.stream);
-      engine.setOptions({ frequency, gain, preamp, bypass });
-      capture.onEnded(() => {
-        engine.disconnect();
-        captureRef.current = null;
-        setCapturing(false);
+    chrome.runtime
+      .sendMessage({ type: "UI_UPDATE_SETTINGS", settings })
+      .then((response: ProcessorStatus) => {
+        if (response && !response.ok) {
+          setError(response.error || "Could not update audio settings.");
+        }
+      })
+      .catch((caught: unknown) => {
+        if (processing)
+          setError(
+            `Could not update audio settings: ${getErrorMessage(caught)}`,
+          );
       });
-      captureRef.current = capture;
-      setCapturing(true);
+  }, [settings, customPresets, ready, processing]);
+
+  function updateSetting<Key extends keyof AudioSettings>(
+    key: Key,
+    value: AudioSettings[Key],
+  ) {
+    setSettings((current) => {
+      const currentIsBuiltIn = BUILT_IN_PRESETS.some(
+        (preset) => preset.id === current.id,
+      );
+      return {
+        ...current,
+        [key]: value,
+        id: currentIsBuiltIn ? "custom" : current.id,
+        name: currentIsBuiltIn ? "Custom" : current.name,
+        description: currentIsBuiltIn
+          ? "Unsaved custom sound profile."
+          : current.description,
+      };
+    });
+  }
+
+  function selectPreset(id: string) {
+    const preset = [...BUILT_IN_PRESETS, ...customPresets].find(
+      (item) => item.id === id,
+    );
+    if (!preset) return;
+    setSettings({ ...preset, bypass: settings.bypass });
+    setError("");
+  }
+
+  async function startOrSwitchProcessing() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = (await chrome.runtime.sendMessage({
+        type: "UI_START_CAPTURE",
+        tabId: activeTabId,
+        tabTitle: activeTabTitle,
+        settings,
+      })) as ProcessorStatus;
+
+      if (!response?.ok) {
+        throw new Error(
+          response?.error || "Audio processing could not be changed.",
+        );
+      }
+      setProcessing(Boolean(response.active));
+      setSourceTabId(response.active ? (response.tabId ?? null) : null);
+      setSourceTitle(
+        response.active ? response.tabTitle || "Selected browser tab" : "",
+      );
     } catch (caught) {
-      setCapturing(false);
-      setError(caught instanceof Error ? caught.message : "Capture failed.");
+      setError(getErrorMessage(caught));
+    } finally {
+      setBusy(false);
     }
   }
 
-  function stop() {
-    captureRef.current?.stop();
-    captureRef.current = null;
-    engineRef.current?.disconnect();
-    setCapturing(false);
+  async function stopProcessing() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = (await chrome.runtime.sendMessage({
+        type: "UI_STOP",
+      })) as ProcessorStatus;
+      if (!response?.ok) {
+        throw new Error(
+          response?.error || "Audio processing could not be stopped.",
+        );
+      }
+      setProcessing(false);
+      setSourceTabId(null);
+      setSourceTitle("");
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
   }
+
+  function saveCustomPreset() {
+    const existing = customPresets.some((preset) => preset.id === settings.id);
+    const name = customName.trim() || (existing ? settings.name : "");
+    if (!name) {
+      setError("Enter a name for your custom preset.");
+      return;
+    }
+
+    const preset: AudioProfile = {
+      id: existing ? settings.id : `custom-${crypto.randomUUID()}`,
+      name,
+      description: "A sound profile created on this device.",
+      bass: settings.bass,
+      clarity: settings.clarity,
+      treble: settings.treble,
+      preamp: settings.preamp,
+      compressor: settings.compressor,
+      autoHeadroom: settings.autoHeadroom,
+    };
+    setCustomPresets((current) => [
+      ...current.filter((item) => item.id !== preset.id),
+      preset,
+    ]);
+    setSettings({ ...preset, bypass: settings.bypass });
+    setCustomName("");
+    setError("");
+  }
+
+  function deleteCustomPreset() {
+    const preset = customPresets.find((item) => item.id === settings.id);
+    if (!preset) return;
+    setCustomPresets((current) =>
+      current.filter((item) => item.id !== preset.id),
+    );
+    setSettings({ ...DEFAULT_SETTINGS, bypass: settings.bypass });
+  }
+
+  const isSelectedCustom = customPresets.some(
+    (preset) => preset.id === settings.id,
+  );
+  const headroom = calculateHeadroom(settings);
+  const processingThisTab = processing && sourceTabId === activeTabId;
 
   return (
     <main className="app">
       <header>
         <div>
           <p className="eyebrow">Universal Audio</p>
-          <h1>Tab Equalizer</h1>
+          <h1>Premium sound</h1>
         </div>
-        <span className={`status ${capturing ? "status-active" : ""}`}>
-          {capturing ? "Processing" : "Stopped"}
+        <span className={`status ${processing ? "status-active" : ""}`}>
+          {processing ? "Processing" : "Stopped"}
         </span>
       </header>
 
-      <section className="source" aria-label="Current audio source">
-        <span>Source</span>
-        <strong title={sourceTitle}>{sourceTitle}</strong>
+      <section className="source" aria-label="Audio source">
+        <span>{processing ? "Processing" : "Active tab"}</span>
+        <strong title={processing ? sourceTitle : activeTabTitle}>
+          {processing ? sourceTitle : activeTabTitle}
+        </strong>
       </section>
 
-      {error && <p className="error" role="alert">{error}</p>}
+      {processing && !processingThisTab && (
+        <p className="notice">
+          Switching tabs keeps your preset. Choose “Process this tab” to move
+          audio processing here.
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
 
-      <section className="controls">
+      <section className="preset-picker">
+        <label htmlFor="preset-select">Sound profile</label>
+        <select
+          id="preset-select"
+          value={settings.id}
+          disabled={!ready || busy}
+          onChange={(event) => selectPreset(event.target.value)}
+        >
+          {settings.id === "custom" && (
+            <option value="custom">Custom (unsaved)</option>
+          )}
+          <optgroup label="Built-in profiles">
+            {BUILT_IN_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+          </optgroup>
+          {customPresets.length > 0 && (
+            <optgroup label="My presets">
+              {customPresets.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        <p>{settings.description}</p>
+      </section>
+
+      <section className="controls" aria-label="Sound controls">
         <label>
-          <span>Frequency</span>
-          <strong>{frequency} Hz</strong>
+          <span>Bass</span>
+          <strong>
+            {settings.bass > 0 ? "+" : ""}
+            {settings.bass} dB
+          </strong>
           <input
             type="range"
-            min="20"
-            max="20000"
-            step="10"
-            value={frequency}
-            onChange={(event) => setFrequency(Number(event.target.value))}
+            min="-9"
+            max="9"
+            step="0.5"
+            value={settings.bass}
+            disabled={!ready}
+            onChange={(event) =>
+              updateSetting("bass", Number(event.target.value))
+            }
           />
         </label>
 
         <label>
-          <span>Gain</span>
-          <strong>{gain > 0 ? "+" : ""}{gain} dB</strong>
+          <span>Clarity</span>
+          <strong>
+            {settings.clarity > 0 ? "+" : ""}
+            {settings.clarity} dB
+          </strong>
           <input
             type="range"
-            min="-12"
-            max="12"
+            min="-9"
+            max="9"
             step="0.5"
-            value={gain}
-            onChange={(event) => setGain(Number(event.target.value))}
+            value={settings.clarity}
+            disabled={!ready}
+            onChange={(event) =>
+              updateSetting("clarity", Number(event.target.value))
+            }
+          />
+        </label>
+
+        <label>
+          <span>Treble</span>
+          <strong>
+            {settings.treble > 0 ? "+" : ""}
+            {settings.treble} dB
+          </strong>
+          <input
+            type="range"
+            min="-9"
+            max="9"
+            step="0.5"
+            value={settings.treble}
+            disabled={!ready}
+            onChange={(event) =>
+              updateSetting("treble", Number(event.target.value))
+            }
           />
         </label>
 
         <label>
           <span>Preamp</span>
-          <strong>{preamp > 0 ? "+" : ""}{preamp} dB</strong>
+          <strong>
+            {settings.preamp > 0 ? "+" : ""}
+            {settings.preamp} dB
+          </strong>
           <input
             type="range"
             min="-12"
-            max="12"
+            max="6"
             step="0.5"
-            value={preamp}
-            onChange={(event) => setPreamp(Number(event.target.value))}
-          />
-        </label>
-
-        <label className="toggle">
-          <span>Quick bypass</span>
-          <input
-            type="checkbox"
-            checked={bypass}
-            onChange={(event) => setBypass(event.target.checked)}
+            value={settings.preamp}
+            disabled={!ready}
+            onChange={(event) =>
+              updateSetting("preamp", Number(event.target.value))
+            }
           />
         </label>
       </section>
 
-      {!capturing ? (
-        <button type="button" onClick={() => void start()}>
-          Start processing
+      <section className="dsp-controls" aria-label="DSP protection and effects">
+        <label className="toggle">
+          <span>
+            <strong>Auto headroom</strong>
+            <small>
+              {headroom < 0
+                ? `${headroom} dB compensation`
+                : "Ready for EQ boosts"}
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.autoHeadroom}
+            disabled={!ready}
+            onChange={(event) =>
+              updateSetting("autoHeadroom", event.target.checked)
+            }
+          />
+        </label>
+        <label className="toggle">
+          <span>
+            <strong>Gentle compression</strong>
+            <small>Smooths loud peaks; limiter is always active</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.compressor}
+            disabled={!ready}
+            onChange={(event) =>
+              updateSetting("compressor", event.target.checked)
+            }
+          />
+        </label>
+        <label className="toggle">
+          <span>
+            <strong>Quick bypass</strong>
+            <small>Compare with the original sound</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.bypass}
+            disabled={!ready}
+            onChange={(event) => updateSetting("bypass", event.target.checked)}
+          />
+        </label>
+      </section>
+
+      <section className="custom-save" aria-label="Save a custom preset">
+        <input
+          aria-label="Custom preset name"
+          type="text"
+          maxLength={40}
+          placeholder={
+            isSelectedCustom ? settings.name : "Name your custom preset"
+          }
+          value={customName}
+          disabled={!ready}
+          onChange={(event) => setCustomName(event.target.value)}
+        />
+        <button
+          type="button"
+          className="save-button"
+          disabled={!ready}
+          onClick={saveCustomPreset}
+        >
+          Save preset
         </button>
+        {isSelectedCustom && (
+          <button
+            type="button"
+            className="delete-button"
+            onClick={deleteCustomPreset}
+          >
+            Delete
+          </button>
+        )}
+      </section>
+
+      {processing && !processingThisTab ? (
+        <div className="processing-actions">
+          <button
+            type="button"
+            disabled={!ready || busy || activeTabId === null}
+            onClick={() => void startOrSwitchProcessing()}
+          >
+            {busy ? "Applying…" : "Process this tab with the same preset"}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={!ready || busy}
+            onClick={() => void stopProcessing()}
+          >
+            Stop processing
+          </button>
+        </div>
       ) : (
-        <button type="button" className="secondary" onClick={stop}>
-          Stop processing
+        <button
+          type="button"
+          disabled={!ready || busy || activeTabId === null}
+          onClick={() =>
+            void (processing ? stopProcessing() : startOrSwitchProcessing())
+          }
+        >
+          {busy
+            ? "Applying…"
+            : processing
+              ? "Stop processing"
+              : "Start processing"}
         </button>
       )}
+      <p className="persistence-note">
+        Your sound profile is saved on this device and stays active until you
+        stop processing.
+      </p>
     </main>
   );
 }

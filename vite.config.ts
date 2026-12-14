@@ -14,6 +14,7 @@ export default defineConfig({
           readFileSync(resolve(process.cwd(), "manifest.json"), "utf8"),
         );
         manifest.action.default_popup = "index.html";
+        manifest.background.service_worker = "background.js";
         this.emitFile({
           type: "asset",
           fileName: "manifest.json",

@@ -3,10 +3,17 @@
   "name": "Universal Audio",
   "description": "Browser-tab audio equalizer and DSP proof of concept.",
   "version": "0.1.0",
+  "minimum_chrome_version": "116",
   "permissions": [
-    "tabCapture",
-    "activeTab"
+    "activeTab",
+    "offscreen",
+    "storage",
+    "tabCapture"
   ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "action": {
     "default_title": "Universal Audio",
     "default_popup": "index.html"
