@@ -17,6 +17,80 @@ export interface AudioProfile {
   vocalClarityAmount?: number;
   loudnessEnabled?: boolean;
   loudnessAmount?: number;
+  carDsp?: CarDspSettings;
+}
+
+export interface CarDspSettings {
+  enabled: boolean;
+  bass: {
+    enabled: boolean;
+    intensity: number;
+    subBass: number;
+    targetFrequency: number;
+    warmth: number;
+    punch: number;
+  };
+  subwoofer: {
+    enabled: boolean;
+    level: number;
+    crossover: number;
+    bassExtension: number;
+    punch: number;
+  };
+  cabin: {
+    enabled: boolean;
+    environment: "compact" | "sports" | "luxury" | "suv" | "concert" | "custom";
+    reflections: number;
+    reverb: number;
+    delay: number;
+    width: number;
+    resonance: number;
+  };
+  echo: {
+    enabled: boolean;
+    intensity: number;
+    delay: number;
+    feedback: number;
+    stereo: number;
+  };
+  reverb: {
+    enabled: boolean;
+    roomSize: number;
+    decay: number;
+    damping: number;
+    earlyReflections: number;
+  };
+  soundstage: {
+    enabled: boolean;
+    width: number;
+    depth: number;
+    center: number;
+    balance: number;
+    crossfeed: number;
+  };
+  crossover: {
+    enabled: boolean;
+    lowPass: number;
+    highPass: number;
+    lowPassSlope: 12 | 18 | 24 | 36 | 48;
+  };
+  dynamics: {
+    enabled: boolean;
+    threshold: number;
+    ratio: number;
+    attack: number;
+    release: number;
+  };
+  exciter: {
+    enabled: boolean;
+    intensity: number;
+    frequency: number;
+  };
+  limiter: {
+    enabled: boolean;
+    threshold: number;
+    ceiling: number;
+  };
 }
 
 export interface AudioSettings extends AudioProfile {
@@ -29,8 +103,82 @@ export interface AudioSettings extends AudioProfile {
   vocalClarityAmount: number;
   loudnessEnabled: boolean;
   loudnessAmount: number;
+  carDsp: CarDspSettings;
   bypass: boolean;
 }
+
+export const DEFAULT_CAR_DSP: CarDspSettings = {
+  enabled: false,
+  bass: {
+    enabled: true,
+    intensity: 35,
+    subBass: 25,
+    targetFrequency: 55,
+    warmth: 25,
+    punch: 35,
+  },
+  subwoofer: {
+    enabled: false,
+    level: 20,
+    crossover: 80,
+    bassExtension: 25,
+    punch: 30,
+  },
+  cabin: {
+    enabled: true,
+    environment: "luxury",
+    reflections: 25,
+    reverb: 15,
+    delay: 18,
+    width: 45,
+    resonance: 20,
+  },
+  echo: {
+    enabled: false,
+    intensity: 10,
+    delay: 90,
+    feedback: 15,
+    stereo: 35,
+  },
+  reverb: {
+    enabled: false,
+    roomSize: 20,
+    decay: 25,
+    damping: 60,
+    earlyReflections: 20,
+  },
+  soundstage: {
+    enabled: true,
+    width: 55,
+    depth: 35,
+    center: 50,
+    balance: 0,
+    crossfeed: 10,
+  },
+  crossover: {
+    enabled: false,
+    lowPass: 180,
+    highPass: 35,
+    lowPassSlope: 24,
+  },
+  dynamics: {
+    enabled: false,
+    threshold: -18,
+    ratio: 2,
+    attack: 20,
+    release: 180,
+  },
+  exciter: {
+    enabled: false,
+    intensity: 15,
+    frequency: 2800,
+  },
+  limiter: {
+    enabled: true,
+    threshold: -2,
+    ceiling: -1,
+  },
+};
 
 export const DEFAULT_SETTINGS: AudioSettings = {
   id: "balanced",
@@ -51,6 +199,7 @@ export const DEFAULT_SETTINGS: AudioSettings = {
   vocalClarityAmount: 2,
   loudnessEnabled: true,
   loudnessAmount: 35,
+  carDsp: DEFAULT_CAR_DSP,
   bypass: false,
 };
 
@@ -296,7 +445,26 @@ export function createAudioSettings(
       0,
       100,
     ),
+    carDsp: mergeCarDsp(profile.carDsp),
     bypass,
+  };
+}
+
+export function mergeCarDsp(value?: Partial<CarDspSettings>): CarDspSettings {
+  if (!value) return structuredClone(DEFAULT_CAR_DSP);
+  return {
+    ...DEFAULT_CAR_DSP,
+    ...value,
+    bass: { ...DEFAULT_CAR_DSP.bass, ...value.bass },
+    subwoofer: { ...DEFAULT_CAR_DSP.subwoofer, ...value.subwoofer },
+    cabin: { ...DEFAULT_CAR_DSP.cabin, ...value.cabin },
+    echo: { ...DEFAULT_CAR_DSP.echo, ...value.echo },
+    reverb: { ...DEFAULT_CAR_DSP.reverb, ...value.reverb },
+    soundstage: { ...DEFAULT_CAR_DSP.soundstage, ...value.soundstage },
+    crossover: { ...DEFAULT_CAR_DSP.crossover, ...value.crossover },
+    dynamics: { ...DEFAULT_CAR_DSP.dynamics, ...value.dynamics },
+    exciter: { ...DEFAULT_CAR_DSP.exciter, ...value.exciter },
+    limiter: { ...DEFAULT_CAR_DSP.limiter, ...value.limiter },
   };
 }
 

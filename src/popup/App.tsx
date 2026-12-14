@@ -5,7 +5,9 @@ import {
   calculateLoudnessMakeup,
   clampValue,
   createAudioSettings,
+  mergeCarDsp,
   DEFAULT_SETTINGS,
+  DEFAULT_CAR_DSP,
   type AudioProfile,
   type AudioSettings,
 } from "../audio/presets";
@@ -64,6 +66,11 @@ function readProfile(value: unknown): AudioProfile | null {
         ? extended.loudnessEnabled
         : true,
     loudnessAmount: clampValue(extended.loudnessAmount ?? 35, 0, 100),
+    carDsp: mergeCarDsp(
+      extended.carDsp && typeof extended.carDsp === "object"
+        ? extended.carDsp
+        : undefined,
+    ),
   };
 }
 
@@ -98,6 +105,9 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [studioView, setStudioView] = useState<"equalizer" | "dsp">(
+    "equalizer",
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -208,6 +218,26 @@ export function App() {
     });
   }
 
+  function updateCarDsp(
+    module: keyof AudioSettings["carDsp"],
+    key: string,
+    value: unknown,
+  ) {
+    setSettings((current) => ({
+      ...current,
+      id: "custom",
+      name: "Custom",
+      description: "Unsaved custom sound profile.",
+      carDsp: {
+        ...current.carDsp,
+        [module]:
+          typeof current.carDsp[module] === "object"
+            ? { ...current.carDsp[module], [key]: value }
+            : value,
+      },
+    }));
+  }
+
   function selectPreset(id: string) {
     const preset = [...BUILT_IN_PRESETS, ...customPresets].find(
       (item) => item.id === id,
@@ -294,6 +324,7 @@ export function App() {
       vocalClarityAmount: settings.vocalClarityAmount,
       loudnessEnabled: settings.loudnessEnabled,
       loudnessAmount: settings.loudnessAmount,
+      carDsp: settings.carDsp,
     };
     setCustomPresets((current) => [
       ...current.filter((item) => item.id !== preset.id),
@@ -339,6 +370,33 @@ export function App() {
           {processing ? "Processing" : "Stopped"}
         </span>
       </header>
+
+      <nav className="studio-nav" aria-label="Studio sections">
+        <button
+          type="button"
+          className={studioView === "equalizer" ? "active" : ""}
+          onClick={() => {
+            setStudioView("equalizer");
+            document.querySelector(".tone-heading")?.scrollIntoView({
+              block: "start",
+            });
+          }}
+        >
+          Equalizer
+        </button>
+        <button
+          type="button"
+          className={studioView === "dsp" ? "active" : ""}
+          onClick={() => {
+            setStudioView("dsp");
+            document.querySelector(".car-dsp-studio")?.scrollIntoView({
+              block: "start",
+            });
+          }}
+        >
+          DSP Studio
+        </button>
+      </nav>
 
       <section className="source dashboard-card" aria-label="Audio source">
         <span className={`source-indicator ${processing ? "is-live" : ""}`} />
@@ -690,6 +748,170 @@ export function App() {
               device volume low—the limiter cannot make listening volume safe.
             </p>
           </div>
+        )}
+      </section>
+
+      <section className="car-dsp-studio" aria-label="CAR DSP Studio">
+        <div className="car-dsp-heading">
+          <div>
+            <span>03 / ADVANCED PROCESSING</span>
+            <h2>CAR DSP STUDIO</h2>
+          </div>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={settings.carDsp.enabled}
+              disabled={!ready}
+              onChange={(event) =>
+                updateSetting("carDsp", {
+                  ...settings.carDsp,
+                  enabled: event.target.checked,
+                })
+              }
+            />
+          </label>
+        </div>
+
+        {settings.carDsp.enabled && (
+          <>
+            <div className="car-preset-grid" aria-label="Car DSP presets">
+              {[
+                ["SQ Reference", "sq"],
+                ["Deep Subwoofer", "bass"],
+                ["Luxury Sedan", "luxury"],
+                ["Night Drive", "night"],
+              ].map(([name, mode]) => (
+                <button
+                  key={String(name)}
+                  type="button"
+                  className="car-preset"
+                  onClick={() => {
+                    const next = mergeCarDsp(DEFAULT_CAR_DSP);
+                    next.enabled = true;
+                    if (mode === "bass") {
+                      next.subwoofer.enabled = true;
+                      next.bass.intensity = 65;
+                      next.subwoofer.level = 55;
+                    }
+                    if (mode === "luxury") {
+                      next.cabin.environment = "luxury";
+                      next.cabin.reverb = 25;
+                      next.soundstage.width = 60;
+                    }
+                    if (mode === "sq") {
+                      next.bass.intensity = 20;
+                      next.cabin.reverb = 10;
+                      next.exciter.intensity = 12;
+                    }
+                    if (mode === "night") {
+                      next.cabin.environment = "compact";
+                      next.bass.intensity = 25;
+                      next.dynamics.enabled = true;
+                    }
+                    updateSetting("carDsp", next);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+
+            <div className="dsp-module">
+              <label className="toggle">
+                <span><strong>Deep Bass</strong><small>Targeted low-frequency enhancement</small></span>
+                <input type="checkbox" checked={settings.carDsp.bass.enabled} onChange={(event) => updateCarDsp("bass", "enabled", event.target.checked)} />
+              </label>
+              {settings.carDsp.bass.enabled && (
+                <div className="dsp-module-controls">
+                  <label><span>Intensity</span><strong>{settings.carDsp.bass.intensity}%</strong><input type="range" min="0" max="100" value={settings.carDsp.bass.intensity} onChange={(event) => updateCarDsp("bass", "intensity", Number(event.target.value))} /></label>
+                  <label><span>Sub-bass</span><strong>{settings.carDsp.bass.subBass}%</strong><input type="range" min="0" max="100" value={settings.carDsp.bass.subBass} onChange={(event) => updateCarDsp("bass", "subBass", Number(event.target.value))} /></label>
+                  <label><span>Target</span><strong>{settings.carDsp.bass.targetFrequency} Hz</strong><input type="range" min="35" max="120" value={settings.carDsp.bass.targetFrequency} onChange={(event) => updateCarDsp("bass", "targetFrequency", Number(event.target.value))} /></label>
+                  <label><span>Punch</span><strong>{settings.carDsp.bass.punch}%</strong><input type="range" min="0" max="100" value={settings.carDsp.bass.punch} onChange={(event) => updateCarDsp("bass", "punch", Number(event.target.value))} /></label>
+                </div>
+              )}
+            </div>
+
+            <div className="dsp-module">
+              <label className="toggle">
+                <span><strong>Subwoofer</strong><small>Low-pass sub channel simulation</small></span>
+                <input type="checkbox" checked={settings.carDsp.subwoofer.enabled} onChange={(event) => updateCarDsp("subwoofer", "enabled", event.target.checked)} />
+              </label>
+              {settings.carDsp.subwoofer.enabled && (
+                <div className="dsp-module-controls">
+                  <label><span>Level</span><strong>{settings.carDsp.subwoofer.level}%</strong><input type="range" min="0" max="100" value={settings.carDsp.subwoofer.level} onChange={(event) => updateCarDsp("subwoofer", "level", Number(event.target.value))} /></label>
+                  <label><span>Crossover</span><strong>{settings.carDsp.subwoofer.crossover} Hz</strong><input type="range" min="40" max="160" step="5" value={settings.carDsp.subwoofer.crossover} onChange={(event) => updateCarDsp("subwoofer", "crossover", Number(event.target.value))} /></label>
+                  <label><span>Extension</span><strong>{settings.carDsp.subwoofer.bassExtension}%</strong><input type="range" min="0" max="100" value={settings.carDsp.subwoofer.bassExtension} onChange={(event) => updateCarDsp("subwoofer", "bassExtension", Number(event.target.value))} /></label>
+                  <label><span>Punch</span><strong>{settings.carDsp.subwoofer.punch}%</strong><input type="range" min="0" max="100" value={settings.carDsp.subwoofer.punch} onChange={(event) => updateCarDsp("subwoofer", "punch", Number(event.target.value))} /></label>
+                </div>
+              )}
+            </div>
+
+            <div className="dsp-module">
+              <label className="toggle">
+                <span><strong>Cabin &amp; Reverb</strong><small>Reflections, delay and acoustic simulation</small></span>
+                <input type="checkbox" checked={settings.carDsp.cabin.enabled} onChange={(event) => updateCarDsp("cabin", "enabled", event.target.checked)} />
+              </label>
+              {settings.carDsp.cabin.enabled && (
+                <div className="dsp-module-controls">
+                  <label className="dsp-select"><span>Environment</span><select value={settings.carDsp.cabin.environment} onChange={(event) => updateCarDsp("cabin", "environment", event.target.value)}><option value="compact">Compact Car</option><option value="sports">Sports Car</option><option value="luxury">Luxury Sedan</option><option value="suv">SUV</option><option value="concert">Concert Car Audio</option><option value="custom">Custom Cabin</option></select></label>
+                  <label><span>Reflections</span><strong>{settings.carDsp.cabin.reflections}%</strong><input type="range" min="0" max="100" value={settings.carDsp.cabin.reflections} onChange={(event) => updateCarDsp("cabin", "reflections", Number(event.target.value))} /></label>
+                  <label><span>Reverb</span><strong>{settings.carDsp.cabin.reverb}%</strong><input type="range" min="0" max="60" value={settings.carDsp.cabin.reverb} onChange={(event) => updateCarDsp("cabin", "reverb", Number(event.target.value))} /></label>
+                  <label><span>Short delay</span><strong>{settings.carDsp.cabin.delay} ms</strong><input type="range" min="5" max="50" value={settings.carDsp.cabin.delay} onChange={(event) => updateCarDsp("cabin", "delay", Number(event.target.value))} /></label>
+                </div>
+              )}
+            </div>
+
+            <div className="dsp-module">
+              <label className="toggle">
+                <span><strong>Echo</strong><small>Controllable stereo delay</small></span>
+                <input type="checkbox" checked={settings.carDsp.echo.enabled} onChange={(event) => updateCarDsp("echo", "enabled", event.target.checked)} />
+              </label>
+              {settings.carDsp.echo.enabled && (
+                <div className="dsp-module-controls">
+                  <label><span>Intensity</span><strong>{settings.carDsp.echo.intensity}%</strong><input type="range" min="0" max="60" value={settings.carDsp.echo.intensity} onChange={(event) => updateCarDsp("echo", "intensity", Number(event.target.value))} /></label>
+                  <label><span>Delay</span><strong>{settings.carDsp.echo.delay} ms</strong><input type="range" min="30" max="500" step="10" value={settings.carDsp.echo.delay} onChange={(event) => updateCarDsp("echo", "delay", Number(event.target.value))} /></label>
+                  <label><span>Feedback</span><strong>{settings.carDsp.echo.feedback}%</strong><input type="range" min="0" max="55" value={settings.carDsp.echo.feedback} onChange={(event) => updateCarDsp("echo", "feedback", Number(event.target.value))} /></label>
+                </div>
+              )}
+            </div>
+
+            <div className="dsp-module">
+              <label className="toggle">
+                <span><strong>Soundstage</strong><small>Stereo width and center focus</small></span>
+                <input type="checkbox" checked={settings.carDsp.soundstage.enabled} onChange={(event) => updateCarDsp("soundstage", "enabled", event.target.checked)} />
+              </label>
+              {settings.carDsp.soundstage.enabled && (
+                <div className="dsp-module-controls">
+                  <label><span>Width</span><strong>{settings.carDsp.soundstage.width}%</strong><input type="range" min="0" max="100" value={settings.carDsp.soundstage.width} onChange={(event) => updateCarDsp("soundstage", "width", Number(event.target.value))} /></label>
+                  <label><span>Depth</span><strong>{settings.carDsp.soundstage.depth}%</strong><input type="range" min="0" max="100" value={settings.carDsp.soundstage.depth} onChange={(event) => updateCarDsp("soundstage", "depth", Number(event.target.value))} /></label>
+                  <label><span>Center</span><strong>{settings.carDsp.soundstage.center}%</strong><input type="range" min="0" max="100" value={settings.carDsp.soundstage.center} onChange={(event) => updateCarDsp("soundstage", "center", Number(event.target.value))} /></label>
+                  <label><span>Crossfeed</span><strong>{settings.carDsp.soundstage.crossfeed}%</strong><input type="range" min="0" max="40" value={settings.carDsp.soundstage.crossfeed} onChange={(event) => updateCarDsp("soundstage", "crossfeed", Number(event.target.value))} /></label>
+                </div>
+              )}
+            </div>
+
+            <div className="dsp-module">
+              <label className="toggle">
+                <span><strong>Dynamic Control</strong><small>Bass-focused compression and limiter</small></span>
+                <input type="checkbox" checked={settings.carDsp.dynamics.enabled} onChange={(event) => updateCarDsp("dynamics", "enabled", event.target.checked)} />
+              </label>
+              {settings.carDsp.dynamics.enabled && (
+                <div className="dsp-module-controls">
+                  <label><span>Threshold</span><strong>{settings.carDsp.dynamics.threshold} dB</strong><input type="range" min="-40" max="-6" value={settings.carDsp.dynamics.threshold} onChange={(event) => updateCarDsp("dynamics", "threshold", Number(event.target.value))} /></label>
+                  <label><span>Ratio</span><strong>{settings.carDsp.dynamics.ratio}:1</strong><input type="range" min="1" max="8" step="0.5" value={settings.carDsp.dynamics.ratio} onChange={(event) => updateCarDsp("dynamics", "ratio", Number(event.target.value))} /></label>
+                  <label><span>Release</span><strong>{settings.carDsp.dynamics.release} ms</strong><input type="range" min="50" max="500" step="10" value={settings.carDsp.dynamics.release} onChange={(event) => updateCarDsp("dynamics", "release", Number(event.target.value))} /></label>
+                </div>
+              )}
+            </div>
+
+            <label className="toggle">
+              <span><strong>Harmonic Exciter</strong><small>Optional high-frequency richness</small></span>
+              <input type="checkbox" checked={settings.carDsp.exciter.enabled} onChange={(event) => updateCarDsp("exciter", "enabled", event.target.checked)} />
+            </label>
+            {settings.carDsp.exciter.enabled && (
+              <label className="effect-amount"><span>Exciter intensity</span><strong>{settings.carDsp.exciter.intensity}%</strong><input type="range" min="0" max="100" value={settings.carDsp.exciter.intensity} onChange={(event) => updateCarDsp("exciter", "intensity", Number(event.target.value))} /></label>
+            )}
+          </>
         )}
       </section>
 

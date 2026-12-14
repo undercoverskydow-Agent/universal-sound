@@ -5,6 +5,8 @@ import {
   calculateLoudnessMakeup,
   clampValue,
   createAudioSettings,
+  DEFAULT_CAR_DSP,
+  mergeCarDsp,
 } from "./presets";
 
 describe("audio profiles", () => {
@@ -85,5 +87,24 @@ describe("audio profiles", () => {
     expect(settings.bassControlEnabled).toBe(true);
     expect(settings.bassControlAmount).toBe(2);
     expect(settings.description).toMatch(/not measured/i);
+  });
+
+  it("creates an isolated, safe Car DSP configuration", () => {
+    const settings = createAudioSettings(
+      { ...BUILT_IN_PRESETS[0], carDsp: DEFAULT_CAR_DSP },
+      false,
+    );
+    expect(settings.carDsp.enabled).toBe(false);
+    expect(settings.carDsp.limiter.enabled).toBe(true);
+    expect(settings.carDsp.subwoofer.crossover).toBeGreaterThanOrEqual(40);
+  });
+
+  it("merges nested Car DSP module settings with defaults", () => {
+    const carDsp = mergeCarDsp({
+      enabled: true,
+      subwoofer: { ...DEFAULT_CAR_DSP.subwoofer, level: 75 },
+    });
+    expect(carDsp.subwoofer.level).toBe(75);
+    expect(carDsp.cabin.environment).toBe("luxury");
   });
 });

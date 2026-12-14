@@ -468,3 +468,142 @@ select:disabled {
   line-height: 1.4;
   text-align: center;
 }
+
+.studio-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: -5px 0 12px;
+}
+
+.studio-nav button,
+.car-preset {
+  min-height: 34px;
+  border: 1px solid #314145;
+  color: #97a9a4;
+  background: #161f22;
+  box-shadow: none;
+}
+
+.studio-nav button.active {
+  border-color: #8e67b6;
+  color: #dfc8f7;
+  background: linear-gradient(145deg, rgba(112, 72, 150, 0.36), rgba(35, 27, 48, 0.9));
+}
+
+.car-dsp-studio {
+  display: grid;
+  gap: 7px;
+  border: 1px solid #55456e;
+  border-radius: 12px;
+  margin: 13px 0 10px;
+  padding: 10px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(99, 198, 213, 0.08), transparent 180px),
+    linear-gradient(150deg, rgba(38, 31, 52, 0.94), rgba(13, 19, 24, 0.98));
+}
+
+.car-dsp-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 7px;
+}
+
+.car-dsp-heading > div {
+  display: grid;
+  gap: 3px;
+}
+
+.car-dsp-heading span {
+  color: #8fcbd2;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+.car-dsp-heading h2 {
+  margin: 0;
+  color: #f2eafa;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+.car-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.car-preset {
+  min-height: 32px;
+  font-size: 9px;
+}
+
+.dsp-module {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #364548;
+  border-radius: 8px;
+  padding: 7px;
+  background: rgba(14, 21, 24, 0.72);
+}
+
+.dsp-module-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.dsp-module-controls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 6px;
+  border: 1px solid #2d3b3d;
+  border-radius: 7px;
+  padding: 6px 7px;
+  color: #aebdba;
+  background: #11191b;
+  font-size: 9px;
+}
+
+.dsp-module-controls label strong {
+  color: #edf4ef;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsp-module-controls input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #9b72c7;
+}
+
+.dsp-module-controls .dsp-select {
+  grid-template-columns: 1fr;
+}
+
+.dsp-select select {
+  min-height: 32px;
+  border: 1px solid #39494a;
+  border-radius: 6px;
+  color: #edf4ef;
+  background: #182226;
+  font: inherit;
+}
+
+@media (max-width: 520px) {
+  body,
+  .app {
+    min-width: 320px;
+  }
+
+  .app {
+    width: 100%;
+  }
+
+  .dsp-module-controls,
+  .controls,
+  .dsp-controls {
+    grid-template-columns: 1fr;
+  }
+}
