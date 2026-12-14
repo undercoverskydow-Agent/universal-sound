@@ -4,8 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/verify-extension.mjs",
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write ."
@@ -17,6 +16,7 @@
   "devDependencies": {
     "@eslint/js": "^9.33.0",
     "@types/chrome": "^0.1.4",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^4.7.0",
